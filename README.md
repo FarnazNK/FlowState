@@ -1,9 +1,13 @@
-# FlowState — Workflow Operations Console
+# FlowState — AI Document Intake & Workflow Automation Console
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [![Quality Gate](https://github.com/FarnazNK/FlowState/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/FlowState/actions/workflows/ci.yml)
 [![Vercel](https://img.shields.io/badge/hosting-Vercel-black?logo=vercel)](https://flowstate-steel-psi.vercel.app)
 
-**Create workflows, run them, inspect every state change, and review AI-extracted document fields in one workspace.**
+An open-source TypeScript reference application for workflow automation and human-in-the-loop AI document processing. Create workflows, run them, inspect transactional audit events, and review schema-validated AI-extracted document fields in a React dashboard backed by tRPC, Effect and PostgreSQL.
+
+**Useful for:** developers exploring structured LLM output, approval workflows, state machines, audit trails and full-stack TypeScript architecture.
 
 [Frontend — Live demo](https://flowstate-steel-psi.vercel.app) · [Backend — Live API health](https://flowstate-steel-psi.vercel.app/api/healthz) · [Live API documentation](https://flowstate-steel-psi.vercel.app/docs) · [API reference](docs/API.md)
 
@@ -104,18 +108,6 @@ Procedures are served at `/trpc/<name>`.
 | `transition` | `{ runId, expected, next }` | `CONFLICT` if disallowed or stale |
 | `intake` | `{ runId, text }` | 40–12,000 chars; run must be `running` |
 
-## Performance and scalability
-
-FlowState keeps UI work and database reads bounded as execution histories grow:
-
-- **Event-history pagination:** `events({ runId, before? })` fetches up to 50 events in descending event ID order. The dashboard offers **Load older events** to request the next page, rather than loading an entire audit history at once.
-- **Fewer network round trips:** successful create and activate actions update local workflow state; run transitions refresh only the affected runs and timeline, concurrently. Manual refresh requests independent datasets in parallel.
-- **Less rendering work:** dashboard counts use memoized derived values, dates share one `Intl.DateTimeFormat` instance, and event payload previews are truncated to 500 characters.
-- **Targeted SQL:** list and event queries project explicit columns rather than `SELECT *`. Composite indexes support workflow ordering, runs by workflow and creation time, and audit events by run and ID.
-- **Caching:** the standalone Node server caches built assets and sets immutable cache headers for fingerprinted assets. The Vercel health handler briefly caches database readiness results to reduce repeated probes.
-
-These improvements are not evidence of million-user throughput. Workflow and run lists support cursor-based pagination; `workflows` supports indexed server-side search.
-
 ## Performance and data access
 
 FlowState limits work per request and avoids unnecessary UI refetching:
@@ -191,3 +183,11 @@ CI runs the build, tests, and Docker build on every push and PR. On Vercel, set 
 ## Roadmap
 
 Authentication and approval policies, durable worker queues, retries, rate limits, migrations, metrics, representative load testing, and end-to-end tests.
+
+## Contributing
+
+Issues, reproducible bug reports and focused pull requests are welcome. If this project is useful to you, consider starring it so you can find it again.
+
+## License
+
+[MIT](LICENSE) — reuse and adapt the code under the terms of the license.
