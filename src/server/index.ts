@@ -5,6 +5,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {nodeHTTPRequestHandler} from '@trpc/server/adapters/node-http';
 import {pool} from './db.js';
+import {handleAuth} from './auth.js';
 import {appRouter} from './router.js';
 const port=Number(process.env.PORT ?? 3001);
 const dist=resolve(process.cwd(),'dist');
@@ -24,6 +25,10 @@ const staticCache = new Map<string, {body:Buffer; type:string}>();
 const mime:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'};
 createServer((req,res)=>{
  const path=new URL(req.url??'/','http://localhost').pathname;
+ if(path.startsWith('/api/auth/')){
+  if(!allowRequest(req.socket.remoteAddress??'unknown')){res.writeHead(429,{'retry-after':'60'});res.end();return}
+  void handleAuth(req,res);return;
+ }
  if(path==='/healthz'){
   void pool.query('SELECT 1').then(()=>{res.writeHead(200,{'content-type':'application/json'});res.end('{"status":"ok"}')}).catch(()=>{res.writeHead(503);res.end('{"status":"unavailable"}')});return;
  }
@@ -68,7 +73,7 @@ createServer((req,res)=>{
   return;
  }
  if(path.startsWith('/trpc/')&&!allowRequest(req.socket.remoteAddress??'unknown')){res.writeHead(429,{'retry-after':'60','cache-control':'no-store'});res.end();return}
- if(path.startsWith('/trpc/')){void nodeHTTPRequestHandler({req,res,router:appRouter,path:path.slice(6),createContext:()=>({authorization:req.headers.authorization})});return}
+ if(path.startsWith('/trpc/')){void nodeHTTPRequestHandler({req,res,router:appRouter,path:path.slice(6),maxBodySize:3*1024*1024,createContext:()=>({authorization:req.headers.authorization,headers:req.headers,method:req.method})});return}
  void (async()=>{
   const pathname=path==='/'?'/index.html':path==='/docs'?'/docs.html':path;
   const file=resolve(dist,'.'+decodeURIComponent(pathname));
