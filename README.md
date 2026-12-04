@@ -38,6 +38,10 @@ These are starting use cases, not claims of production-ready integrations.
 - **Traceability:** workflow transitions and their audit events are saved together in a database transaction.
 - **Open and adaptable:** MIT-licensed TypeScript code, PostgreSQL storage and a documented API.
 
+## Experimental integrations (standalone server)
+
+See [integration setup and limitations](docs/INTEGRATIONS.md) for Docling PDF conversion, Better Auth operator login, and the local MCP server. These features require explicit configuration and are not enabled on the public demo.
+
 ## Features
 
 - **Workflows:** create (starts as `draft`), activate, and search. Only active workflows can start runs.
