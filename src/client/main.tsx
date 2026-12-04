@@ -50,6 +50,9 @@ function App() {
  const [demoMode,setDemoMode]=useState(true);
  const [authorized,setAuthorized]=useState(false);
  const [enteredToken,setEnteredToken]=useState('');
+ const [email,setEmail]=useState('');
+ const [password,setPassword]=useState('');
+ const [accountLogin,setAccountLogin]=useState(false);
  const [authError,setAuthError]=useState('');
  const [authBusy,setAuthBusy]=useState(false);
  const [workflows, setWorkflows] = useState<Workflow[]>([]);
@@ -75,7 +78,7 @@ function App() {
  const [notice, setNotice] = useState('');
  const [error, setError] = useState('');
  useEffect(()=>{
-  if(!authorized||!runId||!selectedId)return;
+  if(!authorized||!runId||!selectedId||!operatorToken)return;
   const controller=new AbortController();
   let cursor=0;
   const refresh=async()=>{
@@ -146,7 +149,12 @@ function App() {
  if(demoMode)return <DemoApp onOperator={()=>setDemoMode(false)}/>;
  if(!authorized)return <div style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:24}}>
   <form style={{maxWidth:420,width:'100%',padding:32,border:'1px solid #64748b',borderRadius:16}} onSubmit={e=>{
-   e.preventDefault();if(!enteredToken.trim()||authBusy)return;
+   e.preventDefault();if(authBusy)return;
+   if(accountLogin){
+    setAuthBusy(true);setAuthError('');operatorToken='';
+    void (async()=>{const response=await fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});if(!response.ok)throw Error();await api.workflows.query({limit:1});setAuthorized(true);})().catch(()=>setAuthError('Account sign-in failed or unavailable.')).finally(()=>{setPassword('');setAuthBusy(false)});return;
+   }
+   if(!enteredToken.trim())return;
    operatorToken=enteredToken.trim();setAuthBusy(true);setAuthError('');
    void api.workflows.query({limit:1}).then(()=>{
     setEnteredToken('');setAuthorized(true);
@@ -155,10 +163,11 @@ function App() {
    }).finally(()=>setAuthBusy(false));
   }}>
    <h1>FlowState operator access</h1><button type="button" className="button" onClick={()=>setDemoMode(true)}>Back to public demo</button>
-   <p>This workspace requires the server-side operator token. Never enter a token on an untrusted site.</p>
+   <p>Sign in with a provisioned operator account on a configured standalone server, or use an operator token.</p><button type="button" className="button" onClick={()=>{setAccountLogin(!accountLogin);setAuthError('')}}>{accountLogin?'Use operator token':'Use email and password'}</button>
+   {accountLogin?<><label>Email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label></>:<>
    <label htmlFor="accessToken">Operator token</label>
    <input id="accessToken" type="password" autoComplete="off" required value={enteredToken}
-    onChange={e=>setEnteredToken(e.target.value)} style={{display:'block',width:'100%',padding:12,margin:'12px 0'}}/>
+    onChange={e=>setEnteredToken(e.target.value)} style={{display:'block',width:'100%',padding:12,margin:'12px 0'}}/></>}
    {authError&&<p role="alert" style={{color:'#b91c1c'}}>{authError}</p>}
    <button className="button buttonPrimary" disabled={authBusy} type="submit">{authBusy?'Verifying…':'Unlock workspace'}</button>
   </form>
@@ -175,7 +184,7 @@ function App() {
   <div className="sidebarBottom"><div className="sideFooter"><span className="avatar">FS</span><span>FlowState Workspace<small>Engineering console</small></span></div></div>
  </aside>
  <div className="content">
-  <header className="topbar"><div className="crumb"><span>Workspace</span><Icon name="chevron" size={14}/><strong>{sectionTitle}</strong></div><div className="topActions"><span className="environment">Workflow console</span><button className="iconButton" onClick={refresh} disabled={busy} aria-label="Refresh data" title="Refresh data"><Icon name="refresh" size={17}/></button><a className="iconButton externalLink" title="Repository" aria-label="Open GitHub repository" href="https://github.com/FarnazNK/FlowState" target="_blank" rel="noreferrer"><Icon name="external" size={17}/></a></div></header>
+  <header className="topbar"><div className="crumb"><span>Workspace</span><Icon name="chevron" size={14}/><strong>{sectionTitle}</strong></div><div className="topActions"><button className="button" onClick={()=>{void (async()=>{if(!operatorToken){const response=await fetch('/api/auth/sign-out',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!response.ok){setError('Sign-out failed; retry.');return}}operatorToken='';window.location.reload()})().catch(()=>setError('Sign-out failed; retry.'))}}>Sign out</button><span className="environment">Workflow console</span><button className="iconButton" onClick={refresh} disabled={busy} aria-label="Refresh data" title="Refresh data"><Icon name="refresh" size={17}/></button><a className="iconButton externalLink" title="Repository" aria-label="Open GitHub repository" href="https://github.com/FarnazNK/FlowState" target="_blank" rel="noreferrer"><Icon name="external" size={17}/></a></div></header>
   <div className="page">
    <div className="headingRow"><div><div className="overline"><span className="smallLine"/>OPERATIONS CENTER <span className="separator">/</span> 01</div><h1>{sectionTitle}</h1><p className="subtitle">Design, operate, and audit dependable workflow executions from a single control plane.</p></div><button className="button buttonPrimary" onClick={()=>setDialog(true)}><Icon name="plus" size={17}/> New workflow</button></div>
    {error&&<div className="alert error" role="alert"><Icon name="info" size={18}/><span>{error}</span><button onClick={()=>setError('')} aria-label="Dismiss error"><Icon name="x" size={17}/></button></div>}
@@ -194,7 +203,7 @@ function App() {
     <div className="lifecycle"><div className="lifecycleTitle"><Icon name="activity" size={18}/> Execution lifecycle <span>STATE MACHINE</span></div><div className="steps"><div className="step"><span className="stepIcon">01</span><strong>Pending</strong><small>Queued</small></div><span className="stepConnector"/><div className="step"><span className="stepIcon">02</span><strong>Running</strong><small>In progress</small></div><span className="stepConnector"/><div className="step"><span className="stepIcon">03</span><strong>Approval</strong><small>Review gate</small></div><span className="stepConnector"/><div className="step"><span className="stepIcon">04</span><strong>Done</strong><small>Terminal</small></div></div></div>
     <div className="executionHeading"><div><h3>Executions</h3><p>State transitions are persisted with an audit trail.</p></div>{selected.status==='active'?<button disabled={busy} className="button buttonPrimary compact" onClick={()=>void act(async()=>{const created=await api.startRun.mutate({workflowId:selected.id});setRuns(old=>[created,...old]);setRunId(created.id)},'Execution launched.') }><Icon name="plus" size={16}/> Start run</button>:<button disabled={busy} className="button compact" onClick={()=>void act(async()=>{const updated=await api.activateWorkflow.mutate({id:selected.id});setWorkflows(old=>old.map(w=>w.id===updated.id?updated:w))},'Workflow activated.')}>Activate workflow <Icon name="arrow" size={16}/></button>}</div>
     <div className="executionList">{runs.length===0?<div className="emptyRuns"><Icon name="clock" size={23}/><p>No executions recorded yet.</p><small>Start a run to build an event timeline.</small></div>:runs.map(r=><button key={r.id} onClick={()=>setRunId(r.id)} className={'runItem '+(r.id===runId?'current':'')}><span className="runSymbol"><Icon name="activity" size={17}/></span><span className="runMeta"><strong>Run {shortId(r.id)}</strong><small>{dateLabel(r.created_at)}</small></span><span className={'badge '+r.state}>{stateLabel[r.state]}</span><Icon name="chevron" size={16}/></button>)}{runCursor&&<button className="button compact" disabled={moreBusy} onClick={()=>void loadMoreRuns()}>Load more executions</button>}</div>
-    {run&&<div className="runInspector"><div className="inspectorHeading"><div><span className="overline">SELECTED EXECUTION</span><h3>Run {shortId(run.id)}</h3></div><span className={'badge '+run.state}>{stateLabel[run.state]}</span></div>{run.state==='running'&&<div className="intakeForm"><div className="intakeTitle"><Icon name="layers" size={17}/> Document intake</div><p>Paste sample text to extract structured fields. Results are added to the audit timeline for review.</p><label htmlFor="intakeDocument">DOCUMENT CONTENT</label><textarea id="intakeDocument" rows={5} placeholder="Paste sample agreement or invoice content (no sensitive information)" value={documentText} onChange={e=>setDocumentText(e.target.value)} maxLength={12000}/><button className="button buttonPrimary compact" disabled={busy||documentText.trim().length<40} onClick={extractIntake}>Extract fields with AI <Icon name="arrow" size={14}/></button><small>Requires an AI provider configured on the server.</small></div>}
+    {run&&<div className="runInspector"><div className="inspectorHeading"><div><span className="overline">SELECTED EXECUTION</span><h3>Run {shortId(run.id)}</h3></div><span className={'badge '+run.state}>{stateLabel[run.state]}</span></div>{run.state==='running'&&<div className="intakeForm"><div className="intakeTitle"><Icon name="layers" size={17}/> Document intake</div><p>Paste sample text to extract structured fields. Results are added to the audit timeline for review.</p><label>PDF (optional, local Docling server only)<input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;void act(async()=>{if(file.size>2*1024*1024)throw Error('PDF exceeds 2 MB');const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));const parsed=await api.parsePdf.mutate({base64:btoa(binary)});setDocumentText(parsed.text)},'PDF text extracted. Review it before sending to AI.')}}/></label><label htmlFor="intakeDocument">DOCUMENT CONTENT</label><textarea id="intakeDocument" rows={5} placeholder="Paste sample agreement or invoice content (no sensitive information)" value={documentText} onChange={e=>setDocumentText(e.target.value)} maxLength={12000}/><button className="button buttonPrimary compact" disabled={busy||documentText.trim().length<40} onClick={extractIntake}>Extract fields with AI <Icon name="arrow" size={14}/></button><small>Requires an AI provider configured on the server.</small></div>}
     <div className="runActions">{transitions[run.state].map(next=><button key={next} disabled={busy} className={'button compact '+(next==='failed'?'danger':'')} onClick={()=>changeState(next)}>{next==='approval'?'Request approval':next==='running'?'Start / resume':next==='completed'?'Complete execution':'Mark failed'} <Icon name="arrow" size={14}/></button>)}{transitions[run.state].length===0&&<p className="terminal"><Icon name="shield" size={16}/> Terminal state — further transitions are locked.</p>}</div><div className="auditHeading"><Icon name="clock" size={16}/> Event timeline <span>{events.length} EVENTS</span></div><div className="timeline">{events.map(ev=><div className="event" key={ev.id}><span className="eventDot"/><div><strong>{ev.event_type.replace('run.','').replace('.',' ')}</strong><span>{dateLabel(ev.created_at)}</span><code>{JSON.stringify(ev.payload).slice(0,500)}</code></div></div>)}</div>{moreEvents&&<button className="button compact" disabled={eventsBusy} onClick={()=>void loadMoreEvents()}>{eventsBusy?'Loading…':'Load older events'}</button>}</div>}
    </>}</section></div>
    <div className="bottomBanner"><div className="bannerIcon"><Icon name="shield" size={20}/></div><div><strong>Keep every execution accountable</strong><p>Review workflow activity, track pending approvals, and inspect a clear history of decisions.</p></div></div>
