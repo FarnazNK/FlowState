@@ -5,17 +5,21 @@ import { z } from 'zod';
 import { service, AppLayer } from './service.js';
 import { Repository } from './db.js';
 import { IntakeModel } from './intake.js';
-export type ApiContext={authorization?:string};
+import type { IncomingMessage } from 'node:http';
+import { hasOperatorSession } from './auth.js';
+import { parsePdf, MAX_PDF_BYTES } from './pdf.js';
+export type ApiContext={authorization?:string; headers?:IncomingMessage['headers']; method?:string};
 const t=initTRPC.context<ApiContext>().create();
-const protectedProcedure=t.procedure.use(({ctx,next})=>{
+const protectedProcedure=t.procedure.use(async ({ctx,next})=>{
  const token=process.env.FLOWSTATE_API_TOKEN;
- if(!token||Buffer.byteLength(token)<32)throw new TRPCError({code:'UNAUTHORIZED',message:'Operator access not configured'});
+
  const supplied=ctx.authorization?.startsWith('Bearer ')?ctx.authorization.slice(7):'';
  const a=Buffer.from(supplied),b=Buffer.from(token??'');
- if(!token||a.length!==b.length||!timingSafeEqual(a,b)){
-  throw new TRPCError({code:'UNAUTHORIZED',message:'Operator access required'});
- }
- return next();
+ if(token&&Buffer.byteLength(token)>=32&&a.length===b.length&&timingSafeEqual(a,b))return next();
+ const origin=process.env.BETTER_AUTH_URL;
+ if(ctx.method==='POST'&&(!origin||ctx.headers?.origin!==new URL(origin).origin))throw new TRPCError({code:'UNAUTHORIZED',message:'Origin required'});
+ if(await hasOperatorSession(ctx.headers))return next();
+ throw new TRPCError({code:'UNAUTHORIZED',message:'Operator access required'});
 });
 const validWorkflowName=z.string().trim().min(1).max(120);
 const runState=z.enum(['pending','running','approval','completed','failed']);
@@ -32,6 +36,7 @@ async function execute<T,E extends {_tag:string}>(program:Effect.Effect<T,E,Repo
  throw new TRPCError({code:'INTERNAL_SERVER_ERROR',message:'Database operation failed'});
 }
 export const appRouter=t.router({
+ parsePdf:protectedProcedure.input(z.object({base64:z.string().max(Math.ceil(MAX_PDF_BYTES/3)*4)})).mutation(async({input})=>{try{return {text:await parsePdf(input.base64)}}catch{throw new TRPCError({code:'BAD_REQUEST',message:'PDF conversion failed or disabled; use a local PDF under 2 MB and 25 pages'})}}),
  workflows:protectedProcedure.input(page.extend({search:z.string().trim().max(120).optional(),status:z.enum(['draft','active','paused']).optional()})).query(({input})=>execute(service.list(input))),
  createWorkflow:protectedProcedure.input(z.object({name:validWorkflowName})).mutation(({input})=>execute(service.create(input.name))),
  activateWorkflow:protectedProcedure.input(z.object({id})).mutation(({input})=>execute(service.activate(input.id))),
