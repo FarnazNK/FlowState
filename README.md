@@ -1,15 +1,42 @@
-# FlowState — AI Document Intake & Workflow Automation Console
+# FlowState — Open-source AI Document Intake & Approval Workflows
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [![Quality Gate](https://github.com/FarnazNK/FlowState/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FarnazNK/FlowState/actions/workflows/ci.yml)
 [![Vercel](https://img.shields.io/badge/hosting-Vercel-black?logo=vercel)](https://flowstate-steel-psi.vercel.app)
 
-An open-source TypeScript reference application for workflow automation and human-in-the-loop AI document processing. Create workflows, run them, inspect transactional audit events, and review schema-validated AI-extracted document fields in a React dashboard backed by tRPC, Effect and PostgreSQL.
+**Turn document text into structured data, review AI results before approval, and keep a traceable history of every workflow.**
 
-**Useful for:** developers exploring structured LLM output, approval workflows, state machines, audit trails and full-stack TypeScript architecture.
+FlowState is an open-source starting point for teams and developers who want to automate document intake without giving an AI model control over the approval process. Instead of manually reading and summarizing every document, paste its text, extract key fields with AI, and inspect the result in a workflow dashboard.
 
-[Frontend — Live demo](https://flowstate-steel-psi.vercel.app) · [Backend — Live API health](https://flowstate-steel-psi.vercel.app/api/healthz) · [Live API documentation](https://flowstate-steel-psi.vercel.app/docs) · [API reference](docs/API.md)
+[Try the demo with sample text](https://flowstate-steel-psi.vercel.app) · [Run locally](#run-locally) · [API documentation](https://flowstate-steel-psi.vercel.app/docs) · [Report an issue](https://github.com/FarnazNK/FlowState/issues)
+
+> **Early-stage project:** the current demo has no authentication or role-based approval policies. Use fictional or sample text only. Do not submit confidential, personal or customer documents.
+
+## Try it in five steps
+
+1. Create a workflow and activate it.
+2. Start a run and move it to `running`.
+3. Paste sample document text (40–12,000 characters).
+4. Review the AI-extracted document type, counterparty, effective date, summary and risks.
+5. Advance the approval workflow and inspect the event timeline.
+
+AI extraction requires an OpenAI API key configured on the server. The workflow engine works without one.
+
+## What could you build with FlowState?
+
+- **Contract intake:** extract key dates, counterparties and potential risks for human review.
+- **Document review queues:** organize sample documents into repeatable processing and approval workflows.
+- **Custom business automation:** extend the open-source workflow engine and structured extraction to suit your own processes.
+
+These are starting use cases, not claims of production-ready integrations.
+
+## Why FlowState?
+
+- **Human control:** AI extraction moves a run to an approval state rather than automatically completing it.
+- **Structured output:** schema validation rejects invalid model responses.
+- **Traceability:** workflow transitions and their audit events are saved together in a database transaction.
+- **Open and adaptable:** MIT-licensed TypeScript code, PostgreSQL storage and a documented API.
 
 ## Features
 
@@ -186,7 +213,9 @@ Authentication and approval policies, durable worker queues, retries, rate limit
 
 ## Contributing
 
-Issues, reproducible bug reports and focused pull requests are welcome. If this project is useful to you, consider starring it so you can find it again.
+Trying FlowState? We'd love to know which document workflow you want to automate. [Open an issue](https://github.com/FarnazNK/FlowState/issues) with your use case, a reproducible bug report or a feature suggestion. Focused pull requests are welcome.
+
+If FlowState helps you or you want to follow its development, consider giving the repository a star.
 
 ## License
 
